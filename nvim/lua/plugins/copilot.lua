@@ -108,11 +108,13 @@ return {
 			local last_profile = load_last_profile()
 			if last_profile and prompt_profiles[last_profile] then
 				return {
-					prompts = prompt_profiles[last_profile]
+					prompts = prompt_profiles[last_profile],
+					-- model = "claude-sonnet-5"
 				}
 			else
 				return {
-					prompts = prompt_profiles.technical
+					prompts = prompt_profiles.technical,
+					-- model = "claude-sonnet-5"
 				}
 			end
 		end,
@@ -159,6 +161,42 @@ return {
 				end,
 				mode = { "n" },
 				desc = "CopilotChat save"
+			},
+			{
+				"<leader>cd",
+				function()
+					local history_path = vim.fn.stdpath("data") .. "/copilotchat_history"
+					local files = vim.fn.glob(history_path .. "/*", false, true)
+					if #files == 0 then
+						vim.notify("No saved CopilotChat sessions found", vim.log.levels.WARN)
+						return
+					end
+					local names = {}
+					for _, f in ipairs(files) do
+						table.insert(names, vim.fn.fnamemodify(f, ":t:r"))
+					end
+					vim.ui.select(names, { prompt = "Select CopilotChat session to delete:" }, function(choice)
+						if not choice then
+							return
+						end
+						vim.ui.input({ prompt = "Delete '" .. choice .. "'? (y/N): " }, function(confirm)
+							if confirm and confirm:lower() == "y" then
+								local target = history_path .. "/" .. choice
+								local ok = os.remove(target)
+								if not ok then
+									ok = os.remove(target .. ".json")
+								end
+								if ok then
+									vim.notify("Deleted session '" .. choice .. "'", vim.log.levels.INFO)
+								else
+									vim.notify("Failed to delete '" .. choice .. "'", vim.log.levels.ERROR)
+								end
+							end
+						end)
+					end)
+				end,
+				mode = { "n" },
+				desc = "CopilotChat delete saved session",
 			},
 		}
 	},
