@@ -110,11 +110,15 @@ return {
 				return {
 					prompts = prompt_profiles[last_profile],
 					-- model = "claude-sonnet-5"
+					highlight_headers = false,
+					separator = '---',
 				}
 			else
 				return {
 					prompts = prompt_profiles.technical,
 					-- model = "claude-sonnet-5"
+					highlight_headers = false,
+					separator = '---',
 				}
 			end
 		end,
@@ -200,63 +204,72 @@ return {
 			},
 		}
 	},
+	-- CodeCompanion: AI-powered coding assistant with agents and tools
+	-- Uses GitHub Copilot as the default adapter
 	{
-		"yetone/avante.nvim",
-		build = vim.fn.has("win32") ~= 0 and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false" or
-			"make",
-		event = "VeryLazy",
-		version = false,
-		---@module 'avante'
-		---@type avante.Config
+		"olimorris/codecompanion.nvim",
+		version = "^19.0.0",
+		dependencies = {
+			"nvim-lua/plenary.nvim",
+			"nvim-treesitter/nvim-treesitter",
+		},
 		opts = {
-			provider = "copilot",
-			selector = {
-				--- @alias avante.SelectorProvider "native" | "fzf_lua" | "mini_pick" | "snacks" | "telescope" | fun(selector: avante.ui.Selector): nil
-				provider = "fzf_lua",
-				provider_opts = {
+			adapters = {
+				copilot = function()
+					return require("codecompanion.adapters").extend("copilot", {})
+				end,
+			},
+			interactions = {
+				chat = {
+					adapter = "copilot",
+				},
+				inline = {
+					adapter = "copilot",
 				},
 			},
-			mode = "agentic", --- legacy or agentic
-			behaviour = {
-				auto_apply_diff_after_generation = false,
-				auto_approve_tool_permissions = false,
-				auto_set_keymaps = true,
-			},
-			mappings = {
-				toggle = {
-					default = "<F3>",
-				}
-			},
-		},
-		dependencies = {
-			"MunifTanjim/nui.nvim",
-			{
-				"HakonHarnes/img-clip.nvim",
-				event = "VeryLazy",
-				opts = {
-					default = {
-						embed_image_as_base64 = false,
-						prompt_for_file_name = false,
-						drag_and_drop = {
-							insert_mode = true,
-						},
-						-- Windows users must needed.
-						use_absolute_path = true,
+			display = {
+				chat = {
+					window = {
+						layout = "vertical",
+						position = "right",
+						border = "single",
+						width = 0.3,
+						height = 1.0,
 					},
 				},
-			},
-			{
-				'MeanderingProgrammer/render-markdown.nvim',
-				opts = {
-					file_types = { "markdown", "Avante" },
+				inline = {
+					diffstrategy = "internal",
 				},
-				ft = { "markdown", "Avante" },
 			},
-			{
-				"ColinKennedy/mega.cmdparse",
-				dependencies = {
-					"ColinKennedy/mega.logging" }
+		},
+		keys = {
+			{ "<F3>",       "<cmd>CodeCompanionChat Toggle<cr>", mode = { "n", "v", "i" }, desc = "CodeCompanion Chat Toggle" },
+			{ "<leader>aa", "<cmd>CodeCompanionActions<cr>",     mode = { "n", "v" },      desc = "CodeCompanion Actions" },
+			{ "<leader>ai", "<cmd>CodeCompanionChat<cr>",        mode = { "n", "v" },      desc = "CodeCompanion New Chat" },
+		},
+	},
+
+	-- Render Markdown: Beautiful markdown rendering in chat buffer
+	{
+		"MeanderingProgrammer/render-markdown.nvim",
+		ft = { "markdown", "codecompanion", "codecompanion_chat_input", "copilot-chat" },
+		opts = {
+			file_types = { "markdown", "codecompanion", "codecompanion_chat_input", "copilot-chat" },
+		},
+	},
+
+	-- Image Pasting: Paste images from clipboard into chat buffer
+	{
+		"HakonHarnes/img-clip.nvim",
+		event = "VeryLazy",
+		opts = {
+			filetypes = {
+				codecompanion = {
+					prompt_for_file_name = false,
+					template = "[Image]($FILE_PATH)",
+					use_absolute_path = true,
+				},
 			},
-		}
+		},
 	},
 }

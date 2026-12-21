@@ -13,6 +13,7 @@ help() {
 	echo "---- nvim_install.sh nodejs > Install Nodejs"
 	echo "---- nvim_install.sh fd > Install fd"
 	echo "---- nvim_install.sh lazygit > Install lazygit"
+	echo "---- nvim_install.sh skills > Install CodeCompanion skills"
 	echo "---- nvim_install.sh all"
 	echo "----------------------------------------------------------"
 }
@@ -189,6 +190,89 @@ install_fd() {
 	fi
 }
 
+install_skills() {
+	local skills_dir="${HOME}/.config/codecompanion/skills"
+	
+	echo "------Install CodeCompanion Skills------"
+	mkdir -p "$skills_dir"
+	
+	# Install mattpocock skills
+	local mattpocock_skills=(
+		"diagnosing-bugs"
+		"grill-with-docs"
+		"code-review"
+		"tdd"
+		"codebase-design"
+		"domain-modeling"
+		"to-spec"
+		"to-tickets"
+		"implement"
+		"implement-spec"
+		"prototype"
+	)
+	
+	local temp_dir="/tmp/mattpocock-skills-$$"
+	echo "Cloning mattpocock/skills repository..."
+	if git clone --depth 1 https://github.com/mattpocock/skills.git "$temp_dir" 2>/dev/null; then
+		echo "Installing ${#mattpocock_skills[@]} mattpocock skills..."
+		for skill in "${mattpocock_skills[@]}"; do
+			local skill_path="${temp_dir}/skills/engineering/${skill}"
+			if [ -d "$skill_path" ]; then
+				[ -d "$skills_dir/$skill" ] && rm -rf "$skills_dir/$skill"
+				cp -r "$skill_path" "$skills_dir/$skill"
+				echo "  ✓ $skill"
+			fi
+		done
+		rm -rf "$temp_dir"
+	fi
+	
+	# Install Caveman skills
+	local caveman_skills=(
+		"caveman-commit"
+		"caveman-compress"
+		"caveman-discover"
+		"caveman-evidence-review"
+		"caveman-explore"
+		"caveman-help"
+		"caveman-learn"
+		"caveman-manage"
+		"caveman-optimize"
+		"caveman-review"
+		"caveman-setup"
+		"caveman-stats"
+	)
+	
+	temp_dir="/tmp/caveman-skills-$$"
+	echo "Cloning JuliusBrussee/caveman repository..."
+	if git clone --depth 1 https://github.com/JuliusBrussee/caveman.git "$temp_dir" 2>/dev/null; then
+		echo "Installing ${#caveman_skills[@]} Caveman skills..."
+		for skill in "${caveman_skills[@]}"; do
+			local skill_path="${temp_dir}/skills/${skill}"
+			if [ -d "$skill_path" ]; then
+				[ -d "$skills_dir/$skill" ] && rm -rf "$skills_dir/$skill"
+				cp -r "$skill_path" "$skills_dir/$skill"
+				echo "  ✓ $skill"
+			fi
+		done
+		rm -rf "$temp_dir"
+	fi
+	
+	# Show installed skills
+	echo ""
+	echo "Installed skills in $skills_dir:"
+	ls -1 "$skills_dir" | sed 's/^/  • /'
+	echo ""
+	echo "✓ Skills installed successfully"
+	echo ""
+	echo "Next steps:"
+	echo "  1. Open Neovim"
+	echo "  2. Run: :Lazy sync"
+	echo "  3. Run: :TSInstall yaml"
+	echo "  4. Start a chat: <leader>ai"
+	echo "  5. Add skills: /skills"
+	echo ""
+}
+
 all() {
 	download_package
 	install_fd
@@ -196,6 +280,7 @@ all() {
 	install_nodejs
 	install_neovim
 	neovim_setup
+	install_skills
 }
 
 main() {
@@ -230,6 +315,9 @@ main() {
 		;;
 	"nodejs")
 		install_nodejs
+		;;
+	"skills")
+		install_skills
 		;;
 	*)
 		help
