@@ -241,6 +241,9 @@ return {
 					diffstrategy = "internal",
 				},
 			},
+			providers = {
+				pickers = "default",
+			},
 		},
 		keys = {
 			{ "<F3>",       "<cmd>CodeCompanionChat Toggle<cr>", mode = { "n", "v", "i" }, desc = "CodeCompanion Chat Toggle" },

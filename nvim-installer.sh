@@ -191,32 +191,35 @@ install_fd() {
 }
 
 install_skills() {
-	local skills_dir="${HOME}/.config/codecompanion/skills"
-	
 	echo "------Install CodeCompanion Skills------"
+	echo ""
+	
+	# Install mattpocock skills to ~/.config/codecompanion/skills
+	echo "Installing mattpocock skills (12 total)..."
+	local mattpocock_skills=(
+		"diagnosing-bugs:engineering"
+		"grill-with-docs:engineering"
+		"code-review:engineering"
+		"tdd:engineering"
+		"codebase-design:engineering"
+		"domain-modeling:engineering"
+		"to-spec:engineering"
+		"to-tickets:engineering"
+		"implement:engineering"
+		"implement-spec:engineering"
+		"prototype:engineering"
+		"writing-for-agents:productivity"
+	)
+	
+	local skills_dir="${HOME}/.config/codecompanion/skills"
 	mkdir -p "$skills_dir"
 	
-	# Install mattpocock skills
-	local mattpocock_skills=(
-		"diagnosing-bugs"
-		"grill-with-docs"
-		"code-review"
-		"tdd"
-		"codebase-design"
-		"domain-modeling"
-		"to-spec"
-		"to-tickets"
-		"implement"
-		"implement-spec"
-		"prototype"
-	)
-	
 	local temp_dir="/tmp/mattpocock-skills-$$"
-	echo "Cloning mattpocock/skills repository..."
 	if git clone --depth 1 https://github.com/mattpocock/skills.git "$temp_dir" 2>/dev/null; then
-		echo "Installing ${#mattpocock_skills[@]} mattpocock skills..."
-		for skill in "${mattpocock_skills[@]}"; do
-			local skill_path="${temp_dir}/skills/engineering/${skill}"
+		for skill_info in "${mattpocock_skills[@]}"; do
+			local skill="${skill_info%:*}"
+			local category="${skill_info#*:}"
+			local skill_path="${temp_dir}/skills/${category}/${skill}"
 			if [ -d "$skill_path" ]; then
 				[ -d "$skills_dir/$skill" ] && rm -rf "$skills_dir/$skill"
 				cp -r "$skill_path" "$skills_dir/$skill"
@@ -225,42 +228,128 @@ install_skills() {
 		done
 		rm -rf "$temp_dir"
 	fi
-	
-	# Install Caveman skills
-	local caveman_skills=(
-		"caveman-commit"
-		"caveman-compress"
-		"caveman-discover"
-		"caveman-evidence-review"
-		"caveman-explore"
-		"caveman-help"
-		"caveman-learn"
-		"caveman-manage"
-		"caveman-optimize"
-		"caveman-review"
-		"caveman-setup"
-		"caveman-stats"
-	)
-	
-	temp_dir="/tmp/caveman-skills-$$"
-	echo "Cloning JuliusBrussee/caveman repository..."
-	if git clone --depth 1 https://github.com/JuliusBrussee/caveman.git "$temp_dir" 2>/dev/null; then
-		echo "Installing ${#caveman_skills[@]} Caveman skills..."
-		for skill in "${caveman_skills[@]}"; do
-			local skill_path="${temp_dir}/skills/${skill}"
-			if [ -d "$skill_path" ]; then
-				[ -d "$skills_dir/$skill" ] && rm -rf "$skills_dir/$skill"
-				cp -r "$skill_path" "$skills_dir/$skill"
-				echo "  ✓ $skill"
-			fi
-		done
-		rm -rf "$temp_dir"
-	fi
-	
-	# Show installed skills
 	echo ""
-	echo "Installed skills in $skills_dir:"
-	ls -1 "$skills_dir" | sed 's/^/  • /'
+	
+	# Install Caveman skills using official tool (22 skills to ~/.agents/skills)
+	echo "Installing Caveman skills (22 total) using official tool..."
+	if command -v npx &> /dev/null; then
+		npx -y github:JuliusBrussee/caveman -- --only copilot --with-init 2>&1 | grep -E "✓|●|Done" || true
+		echo ""
+		
+		# Fix CodeCompanion YAML parser issues
+		echo "Fixing YAML frontmatter for CodeCompanion compatibility..."
+		python3 << 'PYEOF'
+import re
+from pathlib import Path
+
+skills_dir = Path.home() / ".agents/skills"
+
+for skill_dir in sorted(skills_dir.glob("*")):
+    skill_file = skill_dir / "SKILL.md"
+    if not skill_file.exists():
+        continue
+    
+    content = skill_file.read_text()
+    
+    # Match frontmatter
+    match = re.match(r'^---\n(.*?)\n---\n(.*)$', content, re.DOTALL)
+    if not match:
+        continue
+    
+    frontmatter = match.group(1)
+    body = match.group(2)
+    
+    # Fix YAML: convert multiline format and quote values containing colons
+    lines = frontmatter.split('\n')
+    fixed_lines = []
+    i = 0
+    
+    while i < len(lines):
+        line = lines[i]
+        
+        # Check for multiline format (key: >)
+        if re.match(r'^(\w+):\s*>\s*$', line):
+            key = line.split(':')[0].strip()
+            values = []
+            i += 1
+            
+            # Collect indented lines
+            while i < len(lines):
+                if not lines[i].strip():
+                    i += 1
+                    continue
+                if lines[i][0] not in ' \t':
+                    break
+                values.append(lines[i].strip())
+                i += 1
+            
+            # Join and quote if contains colons
+            combined = ' '.join(values)
+            if ':' in combined:
+                combined = combined.replace('"', '\\"')
+                fixed_lines.append(f'{key}: "{combined}"')
+            else:
+                fixed_lines.append(f'{key}: {combined}')
+            continue
+        
+        # Check for single-line format with colons
+        if ':' in line:
+            parts = line.split(':', 1)
+            if len(parts) == 2:
+                key = parts[0].strip()
+                value = parts[1].strip()
+                
+                if not value or value.startswith('"') or value.startswith("'"):
+                    fixed_lines.append(line)
+                elif ':' in value:
+                    # Escape quotes and wrap
+                    value = value.replace('"', '\\"')
+                    fixed_lines.append(f'{key}: "{value}"')
+                else:
+                    fixed_lines.append(line)
+            else:
+                fixed_lines.append(line)
+        else:
+            fixed_lines.append(line)
+        
+        i += 1
+    
+    new_frontmatter = '\n'.join(fixed_lines)
+    new_content = f"---\n{new_frontmatter}\n---\n{body}"
+    
+    skill_file.write_text(new_content)
+
+PYEOF
+		echo "  ✓ YAML format fixed"
+	else
+		echo "⚠️  npx not found, skipping Caveman skills"
+		echo ""
+	fi
+	
+	# Show installed skills summary
+	echo "------Skills Summary------"
+	
+	local mattpocock_count=0
+	local caveman_count=0
+	
+	# Count mattpocock skills (12 we explicitly installed)
+	local expected_mattpocock=12
+	for skill_info in "${mattpocock_skills[@]}"; do
+		local skill="${skill_info%:*}"
+		if [ -d "${HOME}/.config/codecompanion/skills/$skill" ]; then
+			((mattpocock_count++))
+		fi
+	done
+	
+	# Count caveman skills
+	if [ -d "${HOME}/.agents/skills" ]; then
+		caveman_count=$(ls -1 "${HOME}/.agents/skills" 2>/dev/null | wc -l)
+	fi
+	
+	echo "✓ Mattpocock skills: $mattpocock_count installed (~/.config/codecompanion/skills)"
+	echo "✓ Caveman + others: $caveman_count installed (~/.agents/skills)"
+	echo ""
+	echo "Total: $((mattpocock_count + caveman_count)) skills ready to use"
 	echo ""
 	echo "✓ Skills installed successfully"
 	echo ""
