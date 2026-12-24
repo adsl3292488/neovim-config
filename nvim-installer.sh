@@ -233,7 +233,19 @@ install_skills() {
 	# Install Caveman skills using official tool (22 skills to ~/.agents/skills)
 	echo "Installing Caveman skills (22 total) using official tool..."
 	if command -v npx &> /dev/null; then
-		npx -y github:JuliusBrussee/caveman -- --only copilot --with-init 2>&1 | grep -E "✓|●|Done" || true
+		npx -y github:JuliusBrussee/caveman -- --only copilot 2>&1 | grep -E "✓|●|Done" || true
+		echo ""
+
+		# Global always-on rule: CodeCompanion autoloads ~/.claude/CLAUDE.md in every project
+		echo "Installing Caveman global rule (~/.claude/CLAUDE.md)..."
+		mkdir -p "${HOME}/.claude"
+		if curl -fsSL https://raw.githubusercontent.com/JuliusBrussee/caveman/main/src/rules/caveman-activate.md -o "${HOME}/.claude/CLAUDE.md.tmp"; then
+			mv "${HOME}/.claude/CLAUDE.md.tmp" "${HOME}/.claude/CLAUDE.md"
+			echo "  ✓ ~/.claude/CLAUDE.md"
+		else
+			rm -f "${HOME}/.claude/CLAUDE.md.tmp"
+			echo "  ⚠️  Failed to download Caveman rule"
+		fi
 		echo ""
 		
 		# Fix CodeCompanion YAML parser issues

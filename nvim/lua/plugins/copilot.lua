@@ -244,6 +244,7 @@ return {
 			providers = {
 				pickers = "default",
 			},
+			prompt_library = require("config.codecompanion_prompt"),
 		},
 		keys = {
 			{ "<F3>",       "<cmd>CodeCompanionChat Toggle<cr>", mode = { "n", "v", "i" }, desc = "CodeCompanion Chat Toggle" },
