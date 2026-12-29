@@ -222,6 +222,21 @@ return {
 			interactions = {
 				chat = {
 					adapter = "copilot",
+					tools = {
+						["run_command"] = {
+							opts = {
+								safe_commands = {
+									"git status", "git diff", "git log", "git show",
+									"ls", "pwd", "cat", "head", "tail", "wc", "grep", "rg",
+									"tree", "which", "echo", "file", "stat", "du", "df",
+								},
+							},
+						},
+						opts = {
+							-- "ask" | "auto" (edit/read/fetch/search + safe cmds) | "yolo" (everything)
+							approval_mode = "auto",
+						},
+					},
 				},
 				inline = {
 					adapter = "copilot",
@@ -246,6 +261,46 @@ return {
 			},
 			prompt_library = require("config.codecompanion_prompt"),
 		},
+		config = function(_, opts)
+			require("codecompanion").setup(opts)
+
+			-- In "auto" mode, still ask before ACP edits (AUTO_APPROVED_KINDS is not configurable)
+			local rp = require("codecompanion.interactions.chat.acp.request_permission")
+			local approvals = require("codecompanion.interactions.chat.tools.approvals")
+			local orig_confirm = rp.confirm
+
+			-- Split on && || ; | and check each stage; strip harmless stderr redirects first.
+			-- Still rejects other redirects, backticks, $( and newlines.
+			local orig_safe = approvals.is_safe_command
+			approvals.is_safe_command = function(cmd)
+				if type(cmd) ~= "string" then
+					return false
+				end
+				cmd = cmd:gsub("2>&1", ""):gsub("2>%s*/dev/null", "")
+				if cmd:find("[<>`\n\r]") or cmd:find("$(", 1, true) then
+					return false
+				end
+				cmd = cmd:gsub("&&", "\0"):gsub("||", "\0"):gsub("[;|]", "\0")
+				for part in vim.gsplit(cmd, "\0", { plain = true }) do
+					part = vim.trim(part)
+					if part == "" or not orig_safe(part) then
+						return false
+					end
+				end
+				return true
+			end
+			rp.confirm = function(chat, request)
+				local tc = request.tool_call
+				if type(tc) == "table" and tc.kind == "edit" and approvals:get_mode(chat.bufnr) == "auto" then
+					approvals:set_mode(chat.bufnr, { mode = "ask" })
+					local ok, res = pcall(orig_confirm, chat, request)
+					approvals:set_mode(chat.bufnr, { mode = "auto" })
+					if not ok then error(res) end
+					return res
+				end
+				return orig_confirm(chat, request)
+			end
+		end,
 		keys = {
 			{ "<F3>",       "<cmd>CodeCompanionChat Toggle<cr>", mode = { "n", "v", "i" }, desc = "CodeCompanion Chat Toggle" },
 			{ "<leader>aa", "<cmd>CodeCompanionActions<cr>",     mode = { "n", "v" },      desc = "CodeCompanion Actions" },
