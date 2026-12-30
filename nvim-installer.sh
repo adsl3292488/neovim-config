@@ -194,7 +194,7 @@ install_skills() {
 	echo "------Install CodeCompanion Skills------"
 	echo ""
 	
-	# Install mattpocock skills to ~/.config/codecompanion/skills
+	# Install mattpocock skills to ~/.agents/skills
 	echo "Installing mattpocock skills (12 total)..."
 	local mattpocock_skills=(
 		"diagnosing-bugs:engineering"
@@ -211,7 +211,7 @@ install_skills() {
 		"writing-for-agents:productivity"
 	)
 	
-	local skills_dir="${HOME}/.config/codecompanion/skills"
+	local skills_dir="${HOME}/.agents/skills"
 	mkdir -p "$skills_dir"
 	
 	local temp_dir="/tmp/mattpocock-skills-$$"
@@ -348,7 +348,7 @@ PYEOF
 	local expected_mattpocock=12
 	for skill_info in "${mattpocock_skills[@]}"; do
 		local skill="${skill_info%:*}"
-		if [ -d "${HOME}/.config/codecompanion/skills/$skill" ]; then
+		if [ -d "${HOME}/.agents/skills/$skill" ]; then
 			((mattpocock_count++))
 		fi
 	done
@@ -358,7 +358,7 @@ PYEOF
 		caveman_count=$(ls -1 "${HOME}/.agents/skills" 2>/dev/null | wc -l)
 	fi
 	
-	echo "✓ Mattpocock skills: $mattpocock_count installed (~/.config/codecompanion/skills)"
+	echo "✓ Mattpocock skills: $mattpocock_count installed (~/.agents/skills)"
 	echo "✓ Caveman + others: $caveman_count installed (~/.agents/skills)"
 	echo ""
 	echo "Total: $((mattpocock_count + caveman_count)) skills ready to use"
